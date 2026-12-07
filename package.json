@@ -1,0 +1,34 @@
+{
+  "name": "middle-nodejs-project-430",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Flight booking service backend",
+  "main": "src/server.ts",
+  "scripts": {
+    "build": "node -e \"import('node:fs').then(fs => { fs.rmSync('public', { recursive: true, force: true }); fs.mkdirSync('public', { recursive: true }); const cp = (src, dest) => { fs.cpSync(src, dest, { recursive: true }); }; cp('node_modules/@hexlet/js-flight-booking-frontend/dist', 'public'); })\"",
+    "start": "node src/server.ts",
+    "test": "node --test --import tsx/esm tests/**/*.test.ts",
+    "lint": "tsc --noEmit && eslint ."
+  },
+  "dependencies": {
+    "@fastify/static": "^8.2.0",
+    "@hexlet/js-flight-booking-frontend": "^1.0.1",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.2.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.21.0",
+    "@types/node": "^22.13.5",
+    "@types/pg": "^8.23.1",
+    "@typespec/compiler": "^1.18.0",
+    "@typespec/http": "^1.18.0",
+    "@typespec/openapi": "^1.18.0",
+    "@typespec/openapi3": "^1.18.0",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^9.21.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.24.0"
+  }
+}

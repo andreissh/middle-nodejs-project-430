@@ -1,6 +1,7 @@
 # Бекенд для бронирования авиабилетов (Node.js)
 
 [![hexlet-check](https://github.com/andreissh/middle-nodejs-project-430/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/andreissh/middle-nodejs-project-430/actions)
+[![CI](https://github.com/andreissh/middle-nodejs-project-430/actions/workflows/ci.yml/badge.svg)](https://github.com/andreissh/middle-nodejs-project-430/actions)
 
 Реализуйте бекенд сервиса бронирования авиабилетов: справочник городов, поиск рейсов,
 оформление, просмотр и отмену брони. Код на TypeScript, данные храните в PostgreSQL,
@@ -24,9 +25,9 @@ git clone https://github.com/andreissh/middle-nodejs-project-430.git
 cd middle-nodejs-project-430
 ```
 
-## Использование
+## Деплой
 
-<!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
+Приложение развёрнуто на Render: [Ссылка на сервис](https://middle-nodejs-project-430.onrender.com) (замените на актуальную, если изменится).
 
 ---
 
