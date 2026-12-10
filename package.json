@@ -15,7 +15,8 @@
     "@hexlet/js-flight-booking-frontend": "^1.0.1",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.2.1",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "tsx": "^4.19.2"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",
