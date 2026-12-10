@@ -51,10 +51,6 @@ export function buildApp() {
 
   app.get('/api/health', async () => ({ status: 'ok' }));
 
-  app.get('/api/sentry-test', async () => {
-    throw new Error(`Sentry test error ${Date.now()}`);
-  });
-
   app.get('/api/cities', async (_request, _reply) => {
     return await getCities();
   });
