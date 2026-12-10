@@ -2,6 +2,7 @@ import path from 'node:path';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import type { FastifyError } from 'fastify';
+import * as Sentry from '@sentry/node';
 import { ApiError, ValidationError } from './errors.ts';
 import {
   getCities,
@@ -11,6 +12,36 @@ import {
   getBookingByCodeAndLastName,
   cancelBooking,
 } from './services/flightService.ts';
+
+const dsn = process.env.MONITORING_DSN;
+
+if (dsn) {
+  Sentry.init({
+    dsn,
+    tracesSampleRate: 0,
+    beforeSend(event) {
+      if (event.request && event.request.headers) {
+        delete event.request.headers['authorization'];
+        delete event.request.headers['cookie'];
+      }
+      if (event.request && event.request.data && typeof event.request.data === 'string') {
+        try {
+          const body = JSON.parse(event.request.data) as { passengers?: Array<Record<string, unknown>> };
+          if (body && Array.isArray(body.passengers)) {
+            body.passengers = body.passengers.map((p) => ({
+              ...p,
+              documentNumber: '[Filtered]',
+            }));
+          }
+          event.request.data = JSON.stringify(body);
+        } catch {
+          // ignore parsing error
+        }
+      }
+      return event;
+    },
+  });
+}
 
 export function buildApp() {
   const publicDir = path.resolve(import.meta.dirname, '../public');
@@ -78,6 +109,10 @@ export function buildApp() {
         message: error.message,
       });
       return;
+    }
+
+    if (dsn) {
+      Sentry.captureException(error);
     }
 
     request.log.error(error);
