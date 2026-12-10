@@ -1,7 +1,11 @@
 import { getDb } from '../db/index.ts';
 import * as schema from '../db/schema.ts';
 import { eq, and, gte, lte, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { ValidationError, notFound } from '../errors.ts';
+
+const originCities = alias(schema.cities, 'origin_cities');
+const destinationCities = alias(schema.cities, 'destination_cities');
 
 export async function getCities() {
   const { db, pool } = getDb();
@@ -50,16 +54,13 @@ export async function searchFlights(query: { origin?: string; destination?: stri
       .select({
         flight: schema.flights,
         airline: schema.airlines,
-        originCity: schema.cities,
-        destCity: schema.cities,
+        originCity: originCities,
+        destCity: destinationCities,
       })
       .from(schema.flights)
       .innerJoin(schema.airlines, eq(schema.flights.airlineCode, schema.airlines.code))
-      .innerJoin(schema.cities, eq(schema.flights.originCode, schema.cities.code))
-      .innerJoin(
-        schema.cities,
-        eq(schema.flights.destinationCode, schema.cities.code)
-      )
+      .innerJoin(originCities, eq(schema.flights.originCode, originCities.code))
+      .innerJoin(destinationCities, eq(schema.flights.destinationCode, destinationCities.code))
       .where(
         and(
           eq(schema.flights.originCode, origin),
@@ -87,16 +88,13 @@ export async function getFlightById(id: string) {
       .select({
         flight: schema.flights,
         airline: schema.airlines,
-        originCity: schema.cities,
-        destCity: schema.cities,
+        originCity: originCities,
+        destCity: destinationCities,
       })
       .from(schema.flights)
       .innerJoin(schema.airlines, eq(schema.flights.airlineCode, schema.airlines.code))
-      .innerJoin(schema.cities, eq(schema.flights.originCode, schema.cities.code))
-      .innerJoin(
-        schema.cities,
-        eq(schema.flights.destinationCode, schema.cities.code)
-      )
+      .innerJoin(originCities, eq(schema.flights.originCode, originCities.code))
+      .innerJoin(destinationCities, eq(schema.flights.destinationCode, destinationCities.code))
       .where(eq(schema.flights.id, id));
 
     if (flightsList.length === 0) {
@@ -290,17 +288,14 @@ async function findBookingWithVerification(code: string, lastName: string) {
         booking: schema.bookings,
         flight: schema.flights,
         airline: schema.airlines,
-        originCity: schema.cities,
-        destCity: schema.cities,
+        originCity: originCities,
+        destCity: destinationCities,
       })
       .from(schema.bookings)
       .innerJoin(schema.flights, eq(schema.bookings.flightId, schema.flights.id))
       .innerJoin(schema.airlines, eq(schema.flights.airlineCode, schema.airlines.code))
-      .innerJoin(schema.cities, eq(schema.flights.originCode, schema.cities.code))
-      .innerJoin(
-        schema.cities,
-        eq(schema.flights.destinationCode, schema.cities.code)
-      )
+      .innerJoin(originCities, eq(schema.flights.originCode, originCities.code))
+      .innerJoin(destinationCities, eq(schema.flights.destinationCode, destinationCities.code))
       .where(eq(schema.bookings.code, cleanCode));
 
     if (bookingRows.length === 0) {
