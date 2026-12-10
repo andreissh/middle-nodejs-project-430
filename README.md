@@ -14,20 +14,28 @@
 
 ## Стек
 
-- JavaScript
+- **Язык**: TypeScript (Node.js 26+)
+- **Фреймворк**: Fastify
+- **База данных и миграции**: PostgreSQL, Drizzle ORM
+- **Спецификация API**: TypeSpec / OpenAPI
+- **Мониторинг**: Sentry
 
-## Установка
-
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
+## Установка и запуск
 
 ```bash
 git clone https://github.com/andreissh/middle-nodejs-project-430.git
 cd middle-nodejs-project-430
+cp .env.example .env
+# Укажите вашу строчку подключения к БД в .env в переменной DATABASE_URL
+
+make install
+make build
+make start
 ```
 
 ## Деплой
 
-Приложение развёрнуто на Render: [Ссылка на сервис](https://middle-nodejs-project-430.onrender.com) (замените на актуальную, если изменится).
+Приложение развёрнуто на Render: [https://middle-nodejs-project-430-biuh.onrender.com](https://middle-nodejs-project-430-biuh.onrender.com)
 
 ---
 
