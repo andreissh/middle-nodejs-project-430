@@ -11,11 +11,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export function getDb(connectionString?: string) {
-  const url = connectionString || process.env.DATABASE_URL;
-  const isProduction = process.env.NODE_ENV === 'production' || (url && !url.includes('localhost') && !url.includes('127.0.0.1'));
+  const url = connectionString || process.env.DATABASE_URL || '';
+  const isExplicitlySecure = url.includes('sslmode=require') || url.includes('sslmode=verify') || url.includes('ssl=true');
+  const isRemote = url && !url.includes('localhost') && !url.includes('127.0.0.1') && !url.includes('db');
+  
+  // Only use SSL if explicitly requested or if it's a remote cloud database requiring it
+  const useSsl = isExplicitlySecure || (process.env.NODE_ENV === 'production' && isRemote);
+
   const pool = new Pool({
     connectionString: url,
-    ssl: isProduction ? { rejectUnauthorized: false } : undefined,
+    ssl: useSsl ? { rejectUnauthorized: false } : undefined,
   });
   return { db: drizzle(pool, { schema }), pool };
 }
