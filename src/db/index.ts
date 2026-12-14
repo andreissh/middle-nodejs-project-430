@@ -3,9 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pkg from 'pg';
+import type { PoolClient } from 'pg';
 import * as schema from './schema.ts';
 
 const { Pool } = pkg;
+
+const LEGACY_FLIGHT_ID_PATTERN = '^fl_[A-Z]{3}_[A-Z]{3}_[0-9]+_[0-9]+$';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,8 +34,75 @@ export async function runMigrations(connectionString?: string) {
   await pool.end();
 }
 
+async function migrateLegacyFlightIds(client: PoolClient) {
+  // The old seed used `fl_ORIGIN_DEST_<dayOffset>_<fIdx>`. Those rows stayed in
+  // the database after switching to date-based IDs and duplicated the new
+  // flights. Rename/migrate them to date-based IDs before seeding again.
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('TimeZone', $1, false)", [timeZone]);
+    await client.query(`
+      CREATE TEMP TABLE legacy_flight_id_map ON COMMIT DROP AS
+      SELECT
+        id AS legacy_id,
+        'fl_' ||
+          split_part(id, '_', 2) || '_' ||
+          split_part(id, '_', 3) || '_' ||
+          to_char(departure_at, 'YYYY-MM-DD') || '_' ||
+          split_part(id, '_', 5) AS target_id
+      FROM flights
+      WHERE id ~ $1
+    `, [LEGACY_FLIGHT_ID_PATTERN]);
+
+    await client.query(`
+      INSERT INTO flights (
+        id, flight_number, airline_code, origin_code, destination_code,
+        departure_at, arrival_at, duration_minutes, price_amount,
+        price_currency, seats_available
+      )
+      SELECT
+        m.target_id, f.flight_number, f.airline_code, f.origin_code,
+        f.destination_code, f.departure_at, f.arrival_at, f.duration_minutes,
+        f.price_amount, f.price_currency, f.seats_available
+      FROM flights f
+      JOIN legacy_flight_id_map m ON m.legacy_id = f.id
+      WHERE NOT EXISTS (
+        SELECT 1 FROM flights existing WHERE existing.id = m.target_id
+      )
+      ON CONFLICT (id) DO NOTHING
+    `);
+
+    await client.query(`
+      UPDATE bookings
+      SET flight_id = m.target_id
+      FROM legacy_flight_id_map m
+      WHERE bookings.flight_id = m.legacy_id
+    `);
+
+    await client.query(`
+      DELETE FROM flights
+      USING legacy_flight_id_map m
+      WHERE flights.id = m.legacy_id
+    `);
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+
 export async function seedDatabase(connectionString?: string) {
   const { db, pool } = getDb(connectionString);
+
+  const client = await pool.connect();
+  try {
+    await migrateLegacyFlightIds(client);
+  } finally {
+    client.release();
+  }
 
   // 1. Seed Cities
   const citiesData = [

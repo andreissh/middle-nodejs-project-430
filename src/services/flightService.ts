@@ -2,7 +2,7 @@ import { getDb } from '../db/index.ts';
 import * as schema from '../db/schema.ts';
 import { eq, and, gte, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { ValidationError, notFound } from '../errors.ts';
+import { ApiError, ValidationError, notFound } from '../errors.ts';
 
 const originCities = alias(schema.cities, 'origin_cities');
 const destinationCities = alias(schema.cities, 'destination_cities');
@@ -153,7 +153,7 @@ export async function createBooking(body: unknown) {
 
   const { flightId, contact, passengers } = body as BookingRequestBody;
 
-  if (!flightId || typeof flightId !== 'string') {
+  if (!flightId || typeof flightId !== 'string' || flightId.trim() === '') {
     throw new ValidationError('Отсутствует или некорректен flightId');
   }
 
@@ -192,10 +192,15 @@ export async function createBooking(body: unknown) {
     }
   }
 
+  const flight = await getFlightById(flightId.trim()).catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) {
+      throw new ValidationError('Рейс не найден');
+    }
+    throw error;
+  });
+
   const { db, pool } = getDb();
   try {
-    const flight = await getFlightById(flightId);
-
     const unitPrice = flight.price.amount;
     const totalPriceAmount = unitPrice * passengers.length;
 

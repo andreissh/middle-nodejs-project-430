@@ -237,7 +237,7 @@ test('POST /api/bookings creates booking successfully with correct price calcula
   assert.strictEqual(res4.statusCode, 400);
   assert.strictEqual(res4.json().code, 'validation_error');
 
-  // 5. Unknown flightId -> 404
+  // 5. Unknown flightId -> 400
   const res5 = await app.inject({
     method: 'POST',
     url: '/api/bookings',
@@ -249,8 +249,8 @@ test('POST /api/bookings creates booking successfully with correct price calcula
       ],
     },
   });
-  assert.strictEqual(res5.statusCode, 404);
-  assert.strictEqual(res5.json().code, 'not_found');
+  assert.strictEqual(res5.statusCode, 400);
+  assert.strictEqual(res5.json().code, 'validation_error');
 
   await app.close();
 });
@@ -361,4 +361,100 @@ test('GET and POST cancel bookings with code and lastName verification', async (
   assert.strictEqual(cancel4.json().code, 'not_found');
 
   await app.close();
+});
+
+test('seedDatabase migrates legacy flight IDs without duplicates and preserves bookings', async () => {
+  requireDatabaseUrl();
+
+  await runMigrations();
+  await seedDatabase();
+
+  const { pool } = getDb();
+  try {
+    const sample = await pool.query(`
+      SELECT to_char(departure_at, 'YYYY-MM-DD') AS day,
+             origin_code,
+             destination_code
+      FROM flights
+      GROUP BY 1, 2, 3
+      HAVING count(*) = 2
+      ORDER BY 1, 2, 3
+      LIMIT 1
+    `);
+    assert.strictEqual(sample.rowCount, 1);
+
+    const { day, origin_code: origin, destination_code: destination } = sample.rows[0];
+    const targetId = `fl_${origin}_${destination}_${day}_0`;
+    const missingTargetId = `fl_${origin}_${destination}_${day}_2`;
+    const legacyWithTargetId = `fl_${origin}_${destination}_0_0`;
+    const legacyWithoutTargetId = `fl_${origin}_${destination}_0_2`;
+
+    const copyFlight = async (id: string, sourceId: string) => {
+      await pool.query(`
+        INSERT INTO flights (
+          id, flight_number, airline_code, origin_code, destination_code,
+          departure_at, arrival_at, duration_minutes, price_amount,
+          price_currency, seats_available
+        )
+        SELECT $1, flight_number || '-LEGACY', airline_code, origin_code,
+               destination_code, departure_at, arrival_at, duration_minutes,
+               price_amount, price_currency, seats_available
+        FROM flights
+        WHERE id = $2
+      `, [id, sourceId]);
+    };
+
+    await copyFlight(legacyWithTargetId, targetId);
+    await copyFlight(legacyWithoutTargetId, targetId);
+
+    const suffix = Math.random().toString(36).slice(2, 5).toUpperCase();
+    const firstBooking = `L${suffix}1`;
+    const secondBooking = `L${suffix}2`;
+
+    for (const [code, flightId] of [
+      [firstBooking, legacyWithTargetId],
+      [secondBooking, legacyWithoutTargetId],
+    ]) {
+      await pool.query(`
+        INSERT INTO bookings (
+          code, status, flight_id, total_price_amount, total_price_currency,
+          contact_email, contact_phone, created_at
+        )
+        VALUES ($1, 'confirmed', $2, 3000, 'RUB', 'legacy@example.com', '+70000000000', now())
+      `, [code, flightId]);
+    }
+
+    await seedDatabase();
+
+    const legacyFlights = await pool.query(
+      'SELECT id FROM flights WHERE id = ANY($1::text[])',
+      [[legacyWithTargetId, legacyWithoutTargetId]],
+    );
+    assert.strictEqual(legacyFlights.rowCount, 0);
+
+    const targetFlights = await pool.query(
+      'SELECT id FROM flights WHERE id = ANY($1::text[]) ORDER BY id',
+      [[targetId, missingTargetId]],
+    );
+    assert.deepStrictEqual(targetFlights.rows.map((row) => row.id), [targetId, missingTargetId].sort());
+
+    const bookings = await pool.query(
+      'SELECT code, flight_id FROM bookings WHERE code = ANY($1::text[]) ORDER BY code',
+      [[firstBooking, secondBooking]],
+    );
+    assert.deepStrictEqual(bookings.rows, [
+      { code: firstBooking, flight_id: targetId },
+      { code: secondBooking, flight_id: missingTargetId },
+    ]);
+
+    const flightsPerDay = await pool.query(`
+      SELECT count(*)::int AS count
+      FROM flights
+      WHERE origin_code = $1 AND destination_code = $2
+        AND departure_at::date = $3::date
+    `, [origin, destination, day]);
+    assert.strictEqual(flightsPerDay.rows[0].count, 3);
+  } finally {
+    await pool.end();
+  }
 });
