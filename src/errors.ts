@@ -9,6 +9,8 @@ export class ApiError extends Error {
   }
 }
 
-export class ValidationError extends Error {}
+export class ValidationError extends Error {
+  statusCode = 400;
+}
 
 export const notFound = (message: string) => new ApiError(404, 'not_found', message);
