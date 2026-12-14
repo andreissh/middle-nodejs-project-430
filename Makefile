@@ -17,5 +17,7 @@ test:
 
 contract:
 	npx tsp compile contract
-	move contract/contract/openapi.yaml contract/openapi.yaml
-	rmdir /s /q contract/contract
+	mv contract/contract/openapi.yaml contract/openapi.yaml
+	rm -rf contract/contract
+
+.PHONY: install build start lint test contract
