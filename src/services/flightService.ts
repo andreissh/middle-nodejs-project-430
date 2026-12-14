@@ -21,6 +21,23 @@ export async function getCities() {
   }
 }
 
+function isValidIsoDate(dateStr: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const parts = dateStr.split('-');
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  const day = Number(parts[2]);
+
+  const date = new Date(`${dateStr}T00:00:00.000Z`);
+  if (isNaN(date.getTime())) return false;
+
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() + 1 === month &&
+    date.getUTCDate() === day
+  );
+}
+
 export async function searchFlights(query: { origin?: string; destination?: string; date?: string; passengers?: string | number }) {
   const origin = query.origin;
   const destination = query.destination;
@@ -33,7 +50,7 @@ export async function searchFlights(query: { origin?: string; destination?: stri
   if (!destination || typeof destination !== 'string') {
     throw new ValidationError('Отсутствует или некорректен параметр destination');
   }
-  if (!dateStr || typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+  if (!dateStr || typeof dateStr !== 'string' || !isValidIsoDate(dateStr)) {
     throw new ValidationError('Отсутствует или некорректен формат даты (ожидается YYYY-MM-DD)');
   }
 
@@ -43,9 +60,6 @@ export async function searchFlights(query: { origin?: string; destination?: stri
   }
 
   const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
-  if (isNaN(startOfDay.getTime())) {
-    throw new ValidationError('Некорректная дата');
-  }
   const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
 
   const { db, pool } = getDb();
@@ -170,12 +184,8 @@ export async function createBooking(body: unknown) {
     if (!lastName || typeof lastName !== 'string' || lastName.trim() === '') {
       throw new ValidationError('Отсутствует фамилия пассажира');
     }
-    if (!dateOfBirth || typeof dateOfBirth !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
+    if (!dateOfBirth || typeof dateOfBirth !== 'string' || !isValidIsoDate(dateOfBirth)) {
       throw new ValidationError('Некорректный формат dateOfBirth (ожидается YYYY-MM-DD)');
-    }
-    const parsedDate = new Date(`${dateOfBirth}T00:00:00.000Z`);
-    if (isNaN(parsedDate.getTime())) {
-      throw new ValidationError('Некорректная дата рождения');
     }
     if (!documentNumber || typeof documentNumber !== 'string' || documentNumber.trim() === '') {
       throw new ValidationError('Отсутствует номер документа пассажира');
