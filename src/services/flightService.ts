@@ -38,7 +38,7 @@ export async function searchFlights(query: { origin?: string; destination?: stri
   }
 
   const passengers = Number(passengersRaw);
-  if (Number.isNaN(passengers) || passengers < 1) {
+  if (Number.isNaN(passengers) || !Number.isInteger(passengers) || passengers < 1) {
     throw new ValidationError('Количество пассажиров должно быть целым числом не меньше 1');
   }
 
