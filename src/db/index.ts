@@ -15,7 +15,6 @@ export function getDb(connectionString?: string) {
   const isExplicitlySecure = url.includes('sslmode=require') || url.includes('sslmode=verify') || url.includes('ssl=true');
   const isRemote = url && !url.includes('localhost') && !url.includes('127.0.0.1') && !url.includes('db');
   
-  // Only use SSL if explicitly requested or if it's a remote cloud database requiring it
   const useSsl = isExplicitlySecure || (process.env.NODE_ENV === 'production' && isRemote);
 
   const pool = new Pool({
@@ -65,13 +64,14 @@ export async function seedDatabase(connectionString?: string) {
     await db.insert(schema.airlines).values(a).onConflictDoNothing();
   }
 
-  // 3. Seed Flights (30 days from today)
+  // 3. Seed Flights (30 days from today, using real date string in ID)
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
   for (let dayOffset = 0; dayOffset < 30; dayOffset++) {
     const flightDate = new Date(today);
     flightDate.setDate(today.getDate() + dayOffset);
+    const dateString = flightDate.toISOString().split('T')[0]; // e.g. "2026-12-14"
 
     for (const origin of citiesData) {
       for (const dest of citiesData) {
@@ -83,7 +83,7 @@ export async function seedDatabase(connectionString?: string) {
         for (let fIdx = 0; fIdx < flightCount; fIdx++) {
           const airline = airlinesData[(origin.code.charCodeAt(0) + dest.code.charCodeAt(0) + fIdx) % airlinesData.length];
           const flightNumber = `${airline.code}${1000 + ((origin.code.charCodeAt(0) + dest.code.charCodeAt(0) + dayOffset * 10 + fIdx) % 8999)}`;
-          const flightId = `fl_${origin.code}_${dest.code}_${dayOffset}_${fIdx}`;
+          const flightId = `fl_${origin.code}_${dest.code}_${dateString}_${fIdx}`;
 
           const departureHour = 6 + ((fIdx * 6) + (origin.code.charCodeAt(0) % 4));
           const depDate = new Date(flightDate);
