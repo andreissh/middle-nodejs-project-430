@@ -15,25 +15,39 @@ import {
 
 const dsn = process.env.MONITORING_DSN;
 
+function sanitizeData(obj: unknown): unknown {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) {
+    return obj.map(sanitizeData);
+  }
+  const copy: Record<string, unknown> = { ...obj };
+  for (const key of Object.keys(copy)) {
+    if (key === 'documentNumber') {
+      copy[key] = '[Filtered]';
+    } else {
+      copy[key] = sanitizeData(copy[key]);
+    }
+  }
+  return copy;
+}
+
 if (dsn) {
   Sentry.init({
     dsn,
     tracesSampleRate: 0,
     beforeSend(event) {
-      if (event.request && event.request.headers) {
-        delete event.request.headers['authorization'];
-        delete event.request.headers['cookie'];
+      const req = event.request as { body?: unknown; data?: unknown; headers?: Record<string, string> };
+      if (req && req.headers) {
+        delete req.headers['authorization'];
+        delete req.headers['cookie'];
       }
-      if (event.request && event.request.data && typeof event.request.data === 'string') {
+      if (req && req.body) {
+        req.body = sanitizeData(req.body);
+      }
+      if (req && req.data && typeof req.data === 'string') {
         try {
-          const body = JSON.parse(event.request.data) as { passengers?: Array<Record<string, unknown>> };
-          if (body && Array.isArray(body.passengers)) {
-            body.passengers = body.passengers.map((p) => ({
-              ...p,
-              documentNumber: '[Filtered]',
-            }));
-          }
-          event.request.data = JSON.stringify(body);
+          const parsed = JSON.parse(req.data);
+          req.data = JSON.stringify(sanitizeData(parsed));
         } catch {
           // ignore parsing error
         }
