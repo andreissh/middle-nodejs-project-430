@@ -6,7 +6,7 @@
   "main": "src/server.ts",
   "scripts": {
     "build": "node -e \"import('node:fs').then(fs => { fs.rmSync('public', { recursive: true, force: true }); fs.mkdirSync('public', { recursive: true }); const cp = (src, dest) => { fs.cpSync(src, dest, { recursive: true }); }; cp('node_modules/@hexlet/js-flight-booking-frontend/dist', 'public'); })\"",
-    "start": "node --env-file=.env src/server.ts",
+    "start": "node src/server.ts",
     "test": "node --test --import tsx/esm tests/**/*.test.ts",
     "lint": "tsc --noEmit && eslint ."
   },
