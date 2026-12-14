@@ -102,19 +102,19 @@ paths:
       parameters:
         - name: origin
           in: query
-          required: false
+          required: true
           schema:
             type: string
           explode: false
         - name: destination
           in: query
-          required: false
+          required: true
           schema:
             type: string
           explode: false
         - name: date
           in: query
-          required: false
+          required: true
           schema:
             type: string
           explode: false

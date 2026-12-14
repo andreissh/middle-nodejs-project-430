@@ -90,9 +90,9 @@ interface Api {
   @get
   @route("/flights")
   getFlights(
-    @query origin?: string,
-    @query destination?: string,
-    @query date?: string,
+    @query origin: string,
+    @query destination: string,
+    @query date: string,
     @query passengers?: int32,
   ): {
     @statusCode status: 200;
