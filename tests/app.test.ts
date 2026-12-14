@@ -4,6 +4,13 @@ import { buildApp } from '../src/app.ts';
 import { runMigrations, seedDatabase, getDb } from '../src/db/index.ts';
 import * as schema from '../src/db/schema.ts';
 
+function requireDatabaseUrl() {
+  assert.ok(
+    process.env.DATABASE_URL,
+    'DATABASE_URL must be set to run integration tests',
+  );
+}
+
 test('GET /api/health returns status ok', async () => {
   const app = buildApp();
 
@@ -45,7 +52,7 @@ test('GET /api/unknown returns 404 in JSON format', async () => {
 });
 
 test('GET /api/cities returns seeded cities with correct sort order', async () => {
-  if (!process.env.DATABASE_URL) return;
+  requireDatabaseUrl();
 
   await runMigrations();
   await seedDatabase();
@@ -67,7 +74,7 @@ test('GET /api/cities returns seeded cities with correct sort order', async () =
 });
 
 test('GET /api/flights handles search, empty results, and validation', async () => {
-  if (!process.env.DATABASE_URL) return;
+  requireDatabaseUrl();
 
   await runMigrations();
   await seedDatabase();
@@ -130,7 +137,7 @@ test('GET /api/flights handles search, empty results, and validation', async () 
 });
 
 test('POST /api/bookings creates booking successfully with correct price calculation', async () => {
-  if (!process.env.DATABASE_URL) return;
+  requireDatabaseUrl();
 
   await runMigrations();
   await seedDatabase();
@@ -249,7 +256,7 @@ test('POST /api/bookings creates booking successfully with correct price calcula
 });
 
 test('GET and POST cancel bookings with code and lastName verification', async () => {
-  if (!process.env.DATABASE_URL) return;
+  requireDatabaseUrl();
 
   await runMigrations();
   await seedDatabase();

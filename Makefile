@@ -7,7 +7,7 @@ build:
 	cp -R node_modules/@hexlet/js-flight-booking-frontend/dist/. public/
 
 start:
-	PORT=$${PORT:-8080} node --import tsx/esm src/server.ts
+	PORT=$${PORT:-8080} node --env-file-if-exists=.env --import tsx/esm src/server.ts
 
 lint:
 	npm run lint

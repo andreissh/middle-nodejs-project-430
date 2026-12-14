@@ -71,7 +71,11 @@ export async function seedDatabase(connectionString?: string) {
   for (let dayOffset = 0; dayOffset < 30; dayOffset++) {
     const flightDate = new Date(today);
     flightDate.setDate(today.getDate() + dayOffset);
-    const dateString = flightDate.toISOString().split('T')[0]; // e.g. "2026-12-14"
+    const dateString = [
+      flightDate.getFullYear(),
+      String(flightDate.getMonth() + 1).padStart(2, '0'),
+      String(flightDate.getDate()).padStart(2, '0'),
+    ].join('-'); // e.g. "2026-12-14", in the server's local timezone
 
     for (const origin of citiesData) {
       for (const dest of citiesData) {

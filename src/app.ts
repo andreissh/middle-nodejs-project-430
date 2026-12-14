@@ -15,20 +15,38 @@ import {
 
 const dsn = process.env.MONITORING_DSN;
 
-function sanitizeData(obj: unknown): unknown {
-  if (!obj || typeof obj !== 'object') return obj;
-  if (Array.isArray(obj)) {
-    return obj.map(sanitizeData);
-  }
-  const copy: Record<string, unknown> = { ...obj };
-  for (const key of Object.keys(copy)) {
-    if (key === 'documentNumber') {
-      copy[key] = '[Filtered]';
-    } else {
-      copy[key] = sanitizeData(copy[key]);
+function sanitizeData(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (typeof value === 'string') {
+    if (value.includes('documentNumber')) {
+      try {
+        const parsed = JSON.parse(value);
+        if (parsed && typeof parsed === 'object') {
+          return JSON.stringify(sanitizeData(parsed, seen));
+        }
+      } catch {
+        // Not a JSON string, leave it unchanged.
+      }
     }
+    return value;
   }
-  return copy;
+
+  if (!value || typeof value !== 'object') return value;
+  if (seen.has(value)) return '[Circular]';
+
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => sanitizeData(item, seen));
+    }
+
+    const copy: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      copy[key] = key === 'documentNumber' ? '[Filtered]' : sanitizeData(item, seen);
+    }
+    return copy;
+  } finally {
+    seen.delete(value);
+  }
 }
 
 if (dsn) {
@@ -36,23 +54,12 @@ if (dsn) {
     dsn,
     tracesSampleRate: 0,
     beforeSend(event) {
-      const req = event.request as { body?: unknown; data?: unknown; headers?: Record<string, string> };
-      if (req && req.headers) {
-        delete req.headers['authorization'];
-        delete req.headers['cookie'];
+      const headers = event.request?.headers as Record<string, string> | undefined;
+      if (headers) {
+        delete headers['authorization'];
+        delete headers['cookie'];
       }
-      if (req && req.body) {
-        req.body = sanitizeData(req.body);
-      }
-      if (req && req.data && typeof req.data === 'string') {
-        try {
-          const parsed = JSON.parse(req.data);
-          req.data = JSON.stringify(sanitizeData(parsed));
-        } catch {
-          // ignore parsing error
-        }
-      }
-      return event;
+      return sanitizeData(event) as typeof event;
     },
   });
 }
